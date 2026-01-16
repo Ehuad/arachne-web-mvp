@@ -1,0 +1,191 @@
+# ==========================================
+#  Arachne Configuration - Monster Master
+# ==========================================
+
+# 全局配置
+global:
+  default_status: "Blue"
+
+# 1. 列名定义 (UI Label Mapping)
+# 用于在生成反馈信息时，将代码 Key 转换为人类可读的中文
+column_definitions:
+  text_v_D: "策划文案"
+  func_v_D: "功能案"
+  concept_v_A: "原画"
+  mesh_v_A: "模型"
+  mat_v_TA: "材质"
+  rig_v_A: "绑定"
+  anim_v_A: "动画"
+  vfx_v_A: "特效"
+  audio_v_S: "音频"
+  config_v_D: "配置"
+  qa_v_QA: "QA验收"
+
+# 2. 资产模板定义
+schemas:
+  # ============================================================================
+  # 生产资产 - Monster (怪物)
+  # ============================================================================
+  Monster:
+    category: "Content"
+    sub_type: "Monster"
+    description: "怪物资产的标准制作流程"
+    
+    columns: 
+      - "text_v_D"
+      - "func_v_D"
+      - "concept_v_A"
+      - "mesh_v_A"
+      - "mat_v_TA"
+      - "rig_v_A"
+      - "anim_v_A"
+      - "vfx_v_A"
+      - "audio_v_S"
+      - "config_v_D"
+      - "qa_v_QA"
+
+    labels:
+      text_v_D: "策划文案"
+      func_v_D: "功能案"
+      concept_v_A: "原画"
+      mesh_v_A: "模型"
+      mat_v_TA: "材质"
+      rig_v_A: "绑定"
+      anim_v_A: "动画"
+      vfx_v_A: "特效"
+      audio_v_S: "音频"
+      config_v_D: "配置"
+      qa_v_QA: "QA验收"
+
+    dependencies:
+      # --- 设计阶段 ---
+      concept_v_A: ["text_v_D", "func_v_D"]
+      
+      # --- 资产生产 (Mesh与Mat并行) ---
+      mesh_v_A:    ["concept_v_A"]
+      mat_v_TA:    ["concept_v_A"]
+      
+      # --- 骨骼流 ---
+      rig_v_A:     ["mesh_v_A"]
+      anim_v_A:    ["rig_v_A"]
+      
+      # --- 表现流 (并行，解耦 VFX 和 Audio) ---
+      # 特效依赖动作(Timing)和模型(Shape)，不依赖材质
+      vfx_v_A:     ["anim_v_A", "mesh_v_A"]
+      
+      # 音频依赖动作(Timing)，不依赖特效
+      audio_v_S:   ["anim_v_A"]
+      
+      # --- 整合阶段 (汇聚所有资源) ---
+      config_v_D:  ["mesh_v_A", "mat_v_TA", "anim_v_A", "vfx_v_A", "audio_v_S"]
+      
+      # --- 验收 ---
+      qa_v_QA:     ["config_v_D"]
+
+  # ============================================================================
+  # 内容资产 - 角色/怪物 (兼容旧测试)
+  # ============================================================================
+  Character:
+    category: "Character"
+    sub_type: "Monster"
+    description: "角色/怪物资产的标准制作流程"
+    
+    columns:
+      - "concept_v_A"
+      - "mesh_v_A"
+      - "rig_v_A"
+      - "anim_v_A"
+    
+    labels:
+      concept_v_A: "概念"
+      mesh_v_A: "模型"
+      rig_v_A: "绑定"
+      anim_v_A: "动画"
+    
+    dependencies:
+      mesh_v_A: ["concept_v_A"]
+      rig_v_A: ["mesh_v_A"]
+      anim_v_A: ["rig_v_A"]
+
+  # ============================================================================
+  # 功能资产 - 系统特性
+  # ============================================================================
+  Feature:
+    category: "Feature"
+    sub_type: "System"
+    description: "代码功能/系统特性开发流程"
+    
+    columns:
+      - "doc_v_D"
+      - "proto_v_P"
+      - "impl_v_P"
+      - "qa_v_QA"
+    
+    labels:
+      doc_v_D: "文档"
+      proto_v_P: "原型"
+      impl_v_P: "实现"
+      qa_v_QA: "测试"
+    
+    dependencies:
+      proto_v_P: ["doc_v_D"]
+      impl_v_P: ["proto_v_P"]
+      qa_v_QA: ["impl_v_P"]
+
+  # ============================================================================
+  # 功能资产 - Bug 修复
+  # ============================================================================
+  BugFix:
+    category: "Feature"
+    sub_type: "BugFix"
+    description: "Bug 修复流程 (简化版)"
+    
+    columns:
+      - "analysis_v_D"
+      - "fix_v_P"
+      - "qa_v_QA"
+    
+    labels:
+      analysis_v_D: "分析"
+      fix_v_P: "修复"
+      qa_v_QA: "测试"
+    
+    dependencies:
+      fix_v_P: ["analysis_v_D"]
+      qa_v_QA: ["fix_v_P"]
+
+  # ============================================================================
+  # 预留默认模板 (防止未知类型报错)
+  # ============================================================================
+  Default:
+    category: "Unsorted"
+    sub_type: "Default"
+    description: "通用线性流程模板"
+    
+    columns: []
+    
+    labels: {}
+    
+    dependencies: {}
+
+# 节点名称映射 (英文 Key -> 中文显示名)
+# 用于生成状态建议文本
+node_name_map:
+  # Monster 工序
+  text_v_D: "策划文案"
+  func_v_D: "功能案"
+  concept_v_A: "原画"
+  mesh_v_A: "模型"
+  mat_v_TA: "材质"
+  rig_v_A: "绑定"
+  anim_v_A: "动画"
+  vfx_v_A: "特效"
+  audio_v_S: "音频"
+  config_v_D: "配置"
+  qa_v_QA: "QA验收"
+  # 代码流程
+  doc_v_D: "文档"
+  proto_v_P: "原型"
+  impl_v_P: "实现"
+  analysis_v_D: "分析"
+  fix_v_P: "修复"
