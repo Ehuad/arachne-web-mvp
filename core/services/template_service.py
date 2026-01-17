@@ -16,6 +16,42 @@ from loguru import logger
 from config.settings import BASE_DIR
 
 
+def _build_alias_map(column_definitions: Dict[str, str]) -> Dict[str, str]:
+    """构建反向别名映射表。
+
+    支持多种输入方式:
+    - 中文名: "模型" -> "mesh_v_A"
+    - 英文前缀: "mesh" -> "mesh_v_A"
+    - 完整键名: "mesh_v_A" -> "mesh_v_A"
+
+    Args:
+        column_definitions: {内部键: 中文显示名} 字典
+
+    Returns:
+        {别名: 内部键} 反向映射字典
+    """
+    alias_map: Dict[str, str] = {}
+
+    for key, label in column_definitions.items():
+        # 1. 中文名 -> 内部键
+        alias_map[label] = key
+        alias_map[label.lower()] = key
+
+        # 2. 完整键名 (大小写不敏感)
+        alias_map[key] = key
+        alias_map[key.lower()] = key
+
+        # 3. 英文前缀 (去掉 _v_X 后缀)
+        # e.g., "mesh_v_A" -> "mesh"
+        if "_v_" in key:
+            prefix = key.split("_v_")[0]
+            alias_map[prefix] = key
+            alias_map[prefix.lower()] = key
+            alias_map[prefix.capitalize()] = key
+
+    return alias_map
+
+
 @dataclass
 class TemplateSchema:
     """模板 Schema 数据类。"""
@@ -85,6 +121,7 @@ class TemplateService:
         self._config_path = config_path or (BASE_DIR / "config" / "templates.yaml")
         self._schemas: Dict[str, TemplateSchema] = {}
         self._node_name_map: Dict[str, str] = {}
+        self._alias_map: Dict[str, str] = {}  # 反向别名映射
         self._default_schema: Optional[TemplateSchema] = None
 
         self._load_config()
@@ -103,6 +140,11 @@ class TemplateService:
 
             # 加载节点名称映射
             self._node_name_map = config.get("node_name_map", {})
+
+            # 加载列定义并构建反向别名映射
+            column_definitions = config.get("column_definitions", {})
+            self._alias_map = _build_alias_map(column_definitions)
+            logger.debug(f"Built alias map with {len(self._alias_map)} entries")
 
             # 加载所有 schema
             schemas = config.get("schemas", {})
@@ -228,6 +270,39 @@ class TemplateService:
             中文显示名，找不到则返回原键名
         """
         return self._node_name_map.get(node_key, node_key)
+
+    def get_alias_map(self) -> Dict[str, str]:
+        """获取反向别名映射表。
+
+        Returns:
+            {别名: 内部键} 字典
+        """
+        return self._alias_map.copy()
+
+    def resolve_step_alias(self, alias: str) -> Optional[str]:
+        """将用户输入的别名解析为内部节点键名。
+
+        支持多种输入格式:
+        - 中文名: "模型" -> "mesh_v_A"
+        - 英文前缀: "mesh" -> "mesh_v_A"
+        - 完整键名: "mesh_v_A" -> "mesh_v_A"
+
+        Args:
+            alias: 用户输入的别名
+
+        Returns:
+            内部节点键名，找不到返回 None
+        """
+        # 先尝试精确匹配
+        if alias in self._alias_map:
+            return self._alias_map[alias]
+
+        # 再尝试小写匹配
+        alias_lower = alias.lower()
+        if alias_lower in self._alias_map:
+            return self._alias_map[alias_lower]
+
+        return None
 
     def list_schemas(self) -> List[str]:
         """列出所有可用的 schema 名称。"""
